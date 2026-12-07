@@ -36,6 +36,7 @@ input{font:inherit;width:100%;padding:10px 12px;border-radius:12px;border:2px so
 @keyframes fall{to{transform:translateY(110vh) rotate(360deg)}}
 .pop{position:fixed;z-index:9;pointer-events:none;font-size:1.8rem;animation:pop 1.1s ease-out forwards}
 @keyframes pop{to{transform:translate(var(--dx),var(--dy)) rotate(300deg);opacity:0}}
+.lnk{display:inline-block;margin-top:6px;color:var(--green);font-weight:600}
 .pick{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:8px 0}
 .pick button{background:var(--card);color:inherit;border:2px solid var(--line);border-radius:12px;font-size:1.6rem;padding:6px 0}
 .pick button.on{border-color:var(--red);background:var(--line)}
@@ -69,6 +70,7 @@ const emojiOf=id=>(people.find(p=>p.id===id)||{}).emoji||'🎁';
 function snow(){for(let i=0;i<22;i++){const f=h('div',{class:'flake'},'❄');f.style.left=Math.random()*100+'vw';f.style.fontSize=(10+Math.random()*16)+'px';f.style.animationDuration=(8+Math.random()*10)+'s';f.style.animationDelay=(-Math.random()*14)+'s';document.body.append(f)}}
 function burst(x,y){for(let i=0;i<14;i++){const s=h('div',{class:'pop'},['🎁','⭐','❄️','🎄','🔔'][i%5]);s.style.left=x+'px';s.style.top=y+'px';s.style.setProperty('--dx',(Math.random()*240-120)+'px');s.style.setProperty('--dy',(Math.random()*-200-20)+'px');document.body.append(s);setTimeout(()=>s.remove(),1200)}}
 function pickMe(id){me=id;view=null;try{localStorage.setItem('giftMe',id)}catch(e){}render()}
+function fixLink(v){v=(v||'').trim();if(!v)return '';return /^https?:\/\//i.test(v)?v:'https://'+v}
 function picker(sel,onPick){const w=h('div',{class:'pick'});EMOJI.forEach(e=>{const b=h('button',{type:'button','aria-label':e,class:e===sel?'on':'',onclick:()=>{[...w.children].forEach(c=>c.classList.remove('on'));b.classList.add('on');onPick(e)}},e);w.append(b)});return w}
 function addPerson(inp){const n=inp.value.trim();if(!n)return;addDoc(collection(db,'people'),{name:n,emoji:pickedEmoji}).catch(()=>alert('Could not add that name.'));inp.value=''}
 function render(){
@@ -101,8 +103,8 @@ function renderList(pid){
   const back=h('button',{class:'ghost',onclick:()=>{view=null;render()}},'← Back');
   app.append(back,h('h1',{},own?'🌟 My wish list':`${emojiOf(pid)} ${nameOf(pid)}’s list`));
   if(own){
-    const i=h('input',{placeholder:'A gift idea…',maxlength:'80'}),n=h('input',{placeholder:'Size, color, link… (optional)',maxlength:'120'});
-    app.append(h('div',{class:'card'},i,n,h('button',{class:'red',onclick:()=>{const t=i.value.trim();if(!t)return;addDoc(collection(db,'gifts'),{for:me,idea:t,note:n.value.trim(),claimedBy:null,ts:Date.now()}).catch(()=>alert('Could not save that idea.'));}},'🎁 Add to my list')),
+    const i=h('input',{placeholder:'A gift idea…',maxlength:'80'}),n=h('input',{placeholder:'Size, color, details… (optional)',maxlength:'120'}),l=h('input',{placeholder:'Link to where to find it (optional)',maxlength:'300',inputmode:'url',autocapitalize:'none',autocorrect:'off'});
+    app.append(h('div',{class:'card'},i,n,l,h('button',{class:'red',onclick:()=>{const t=i.value.trim();if(!t)return;addDoc(collection(db,'gifts'),{for:me,idea:t,note:n.value.trim(),link:fixLink(l.value),claimedBy:null,ts:Date.now()}).catch(()=>alert('Could not save that idea.'));}},'🎁 Add to my list')),
       h('p',{class:'note'},'Shh! You can’t see which gifts have been claimed. It’s a surprise. 🤫'));
   }
   if(!list.length)app.append(h('p',{class:'empty'},own?'Your list is empty. Add some ideas! ✨':'No ideas yet. Check back soon!'));
@@ -112,7 +114,7 @@ function renderList(pid){
     else if(!g.claimedBy)right=h('button',{onclick:e=>{burst(e.clientX,e.clientY);updateDoc(doc(db,'gifts',g.id),{claimedBy:me});alert(CHEERS[Math.floor(Math.random()*CHEERS.length)])}},'🎁 I’ll get this');
     else if(g.claimedBy===me)right=h('div',{},h('span',{class:'tag'},'✅ You’ve got this'),' ',h('button',{class:'ghost',onclick:()=>updateDoc(doc(db,'gifts',g.id),{claimedBy:null})},'Undo'));
     else right=h('span',{class:'tag taken'},`🎄 ${nameOf(g.claimedBy)} is getting this`);
-    app.append(h('div',{class:'item'},h('div',{class:'row'},h('strong',{},g.idea),right),g.note?h('div',{class:'note'},g.note):null));
+    app.append(h('div',{class:'item'},h('div',{class:'row'},h('strong',{},g.idea),right),g.note?h('div',{class:'note'},g.note):null,/^https?:\/\//i.test(g.link||'')?h('a',{class:'lnk',href:g.link,target:'_blank',rel:'noopener noreferrer'},'🔗 Where to find it'):null));
   }
 }
 snow();
