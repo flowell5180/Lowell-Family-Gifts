@@ -48,7 +48,7 @@ const firebaseConfig = {
   appId: "1:156716304416:web:440a209a1b0d5cf3f81445"
 };
 // CHANGE THIS: the family passcode (not case-sensitive)
-const PASSCODE = "Lowell";
+const PASSCODE = "lowell";
 const db = getFirestore(initializeApp(firebaseConfig));
 let unlocked=false;try{unlocked=localStorage.getItem('giftPass')==='ok'}catch(e){}
 const EMOJI=['🎅','🤶','🦌','⛄','🧝','🐻‍❄️','🎄','🐧','⭐','🍪'];
@@ -85,7 +85,7 @@ function render(){
     h('h2',{},'🎁 Wish lists'),
     h('div',{class:'grid'},[...people].sort((a,b)=>(a.id===me?-1:b.id===me?1:0)).map(p=>h('button',{class:'person',onclick:()=>{view=p.id;render()}},h('span',{class:'big'},p.emoji),p.id===me?'My list':p.name))),
     h('h2',{},'🛍️ Gifts I’m getting'),
-    mine.length?mine.map(g=>h('div',{class:'item'},h('strong',{},g.idea),h('div',{class:'note'},`for ${nameOf(g.for)}`))):h('p',{class:'empty'},'Nothing claimed yet. The elves are waiting! 🧝'));
+    ...(mine.length?mine.map(g=>h('div',{class:'item'},h('strong',{},g.idea),h('div',{class:'note'},`for ${nameOf(g.for)}`))):[h('p',{class:'empty'},'Nothing claimed yet. The elves are waiting! 🧝')]));
 }
 function renderList(pid){
   const own=pid===me,list=gifts.filter(g=>g.for===pid).sort((a,b)=>(a.ts||0)-(b.ts||0));
