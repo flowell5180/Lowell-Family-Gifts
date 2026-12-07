@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Family Gift Elves</title>
+<meta name="robots" content="noindex">
+<style>
+:root{--bg:#fff6ea;--card:#fff;--ink:#2a2420;--mute:#7a6c62;--red:#c62828;--green:#1b6b3a;--gold:#e8a920;--line:#f0dcc6;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#112419;--card:#1c3828;--ink:#f7efe2;--mute:#b4c7ba;--red:#ff7b7b;--green:#74d99a;--line:#2f5640;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#112419;--card:#1c3828;--ink:#f7efe2;--mute:#b4c7ba;--red:#ff7b7b;--green:#74d99a;--line:#2f5640;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+body::before{content:"";display:block;height:10px;background:repeating-linear-gradient(45deg,var(--red) 0 20px,#fff 20px 40px,var(--green) 40px 60px,#fff 60px 80px)}
+main{max-width:620px;margin:0 auto;padding:16px 16px 60px;position:relative;z-index:2}
+h1,h2{font-family:Georgia,"Times New Roman",serif;margin:.2em 0}
+h1{font-size:2rem;text-align:center;color:var(--red)}
+h2{font-size:1.25rem;color:var(--green);margin-top:1.4em}
+.sub{text-align:center;color:var(--mute);margin:0 0 18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px}
+.card{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:14px;box-shadow:0 3px 0 var(--line)}
+button{font:inherit;cursor:pointer;border:0;border-radius:999px;padding:10px 16px;background:var(--green);color:#fff;font-weight:600}
+button.red{background:var(--red)}button.ghost{background:transparent;color:var(--mute);border:2px solid var(--line)}
+button.person{width:100%;background:var(--card);color:var(--ink);border:2px solid var(--line);border-radius:18px;padding:16px 8px;box-shadow:0 3px 0 var(--line);transition:transform .15s}
+button.person:hover{transform:translateY(-3px) rotate(-1.5deg)}
+.big{font-size:2.4rem;display:block}
+input{font:inherit;width:100%;padding:10px 12px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);margin:4px 0}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.item{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:12px;margin:8px 0}
+.note{color:var(--mute);font-size:.9rem}
+.tag{display:inline-block;padding:4px 10px;border-radius:999px;font-size:.9rem;font-weight:600;background:#e6f4ea;color:#1b6b3a}
+.tag.taken{background:#fde8e8;color:#b71c1c}
+.empty{text-align:center;color:var(--mute);padding:20px}
+.flake{position:fixed;top:-20px;z-index:1;pointer-events:none;opacity:.8;animation:fall linear infinite}
+@keyframes fall{to{transform:translateY(110vh) rotate(360deg)}}
+.pop{position:fixed;z-index:9;pointer-events:none;font-size:1.8rem;animation:pop 1.1s ease-out forwards}
+@keyframes pop{to{transform:translate(var(--dx),var(--dy)) rotate(300deg);opacity:0}}
+@media (prefers-reduced-motion:reduce){.flake{display:none}}
+</style></head>
+<body><main id="app"><p class="empty">🎄 Loading the workshop…</p></main>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+const firebaseConfig = {
+  apiKey: "AIzaSyAHpLB4ssjHBahoX2IO3-D1iQqJ7IoHpEs",
+  authDomain: "family-gift-app-3d703.firebaseapp.com",
+  projectId: "family-gift-app-3d703",
+  storageBucket: "family-gift-app-3d703.firebasestorage.app",
+  messagingSenderId: "156716304416",
+  appId: "1:156716304416:web:440a209a1b0d5cf3f81445"
+};
+// CHANGE THIS: the family passcode (not case-sensitive)
+const PASSCODE = "merrychristmas";
+const db = getFirestore(initializeApp(firebaseConfig));
+let unlocked=false;try{unlocked=localStorage.getItem('giftPass')==='ok'}catch(e){}
+const EMOJI=['🎅','🤶','🦌','⛄','🧝','🐻‍❄️','🎄','🐧','⭐','🍪'];
+const CHEERS=['Ho ho ho! Nice pick! 🎅','The elves are on it! 🧝','Santa approves! ⭐','Jingle bells, you’re the best! 🔔','Gift claimed — you’re on the nice list! 🎁'];
+let people=[],gifts=[],me=null,view=null,peopleLoaded=false,giftsLoaded=false;
+try{me=localStorage.getItem('giftMe')}catch(e){}
+const app=document.getElementById('app');
+const h=(t,a={},...k)=>{const e=document.createElement(t);for(const[x,v]of Object.entries(a)){if(x==='class')e.className=v;else if(x.startsWith('on'))e.addEventListener(x.slice(2),v);else e.setAttribute(x,v)}for(const c of k.flat())if(c!=null)e.append(c);return e};
+const nameOf=id=>(people.find(p=>p.id===id)||{}).name||'Someone';
+const emojiOf=id=>(people.find(p=>p.id===id)||{}).emoji||'🎁';
+function snow(){for(let i=0;i<22;i++){const f=h('div',{class:'flake'},'❄');f.style.left=Math.random()*100+'vw';f.style.fontSize=(10+Math.random()*16)+'px';f.style.animationDuration=(8+Math.random()*10)+'s';f.style.animationDelay=(-Math.random()*14)+'s';document.body.append(f)}}
+function burst(x,y){for(let i=0;i<14;i++){const s=h('div',{class:'pop'},['🎁','⭐','❄️','🎄','🔔'][i%5]);s.style.left=x+'px';s.style.top=y+'px';s.style.setProperty('--dx',(Math.random()*240-120)+'px');s.style.setProperty('--dy',(Math.random()*-200-20)+'px');document.body.append(s);setTimeout(()=>s.remove(),1200)}}
+function pickMe(id){me=id;view=null;try{localStorage.setItem('giftMe',id)}catch(e){}render()}
+function addPerson(inp){const n=inp.value.trim();if(!n)return;addDoc(collection(db,'people'),{name:n,emoji:EMOJI[Math.floor(Math.random()*EMOJI.length)]}).catch(()=>alert('Could not add that name.'));inp.value=''}
+function render(){
+  app.replaceChildren();
+  if(!unlocked){
+    const pw=h('input',{type:'password',placeholder:'Family passcode',autocomplete:'off'});
+    const go=()=>{if(pw.value.trim().toLowerCase()===PASSCODE.toLowerCase()){unlocked=true;try{localStorage.setItem('giftPass','ok')}catch(e){}render()}else{pw.value='';pw.placeholder='Hmm, try again 🎅'}};
+    pw.addEventListener('keydown',e=>{if(e.key==='Enter')go()});
+    app.append(h('h1',{},'🎄 Family Gift Elves 🎁'),h('p',{class:'sub'},'Whisper the secret family passcode…'),h('div',{class:'card'},pw,h('button',{class:'red',onclick:go},'🔔 Let me in')));
+    return}
+  if(!peopleLoaded||!giftsLoaded){app.append(h('p',{class:'empty'},'🎄 Loading the workshop…'));return}
+  if(!me||!people.some(p=>p.id===me)){
+    const inp=h('input',{placeholder:'Add a family member…',maxlength:'30'});
+    app.append(h('h1',{},'🎄 Family Gift Elves 🎁'),h('p',{class:'sub'},people.length?'Who’s peeking into Santa’s workshop?':'Add the first family member to get started!'),
+      h('div',{class:'grid'},people.map(p=>h('button',{class:'person',onclick:()=>pickMe(p.id)},h('span',{class:'big'},p.emoji),p.name))),
+      h('div',{class:'card',style:'margin-top:20px'},h('div',{class:'note'},'Someone missing?'),inp,h('button',{onclick:()=>addPerson(inp)},'➕ Add to the family')));
+    return}
+  if(view&&people.some(p=>p.id===view)){renderList(view);return}
+  const mine=gifts.filter(g=>g.claimedBy===me);
+  app.append(h('h1',{},`${emojiOf(me)} Hi ${nameOf(me)}!`),h('p',{class:'sub'},'Pick a list to peek at, or add to your own.'),
+    h('button',{class:'ghost',onclick:()=>{me=null;try{localStorage.removeItem('giftMe')}catch(e){}render()}},'Not you? Switch'),
+    h('h2',{},'🎁 Wish lists'),
+    h('div',{class:'grid'},[...people].sort((a,b)=>(a.id===me?-1:b.id===me?1:0)).map(p=>h('button',{class:'person',onclick:()=>{view=p.id;render()}},h('span',{class:'big'},p.emoji),p.id===me?'My list':p.name))),
+    h('h2',{},'🛍️ Gifts I’m getting'),
+    mine.length?mine.map(g=>h('div',{class:'item'},h('strong',{},g.idea),h('div',{class:'note'},`for ${nameOf(g.for)}`))):h('p',{class:'empty'},'Nothing claimed yet. The elves are waiting! 🧝'));
+}
+function renderList(pid){
+  const own=pid===me,list=gifts.filter(g=>g.for===pid).sort((a,b)=>(a.ts||0)-(b.ts||0));
+  const back=h('button',{class:'ghost',onclick:()=>{view=null;render()}},'← Back');
+  app.append(back,h('h1',{},own?'🌟 My wish list':`${emojiOf(pid)} ${nameOf(pid)}’s list`));
+  if(own){
+    const i=h('input',{placeholder:'A gift idea…',maxlength:'80'}),n=h('input',{placeholder:'Size, color, link… (optional)',maxlength:'120'});
+    app.append(h('div',{class:'card'},i,n,h('button',{class:'red',onclick:()=>{const t=i.value.trim();if(!t)return;addDoc(collection(db,'gifts'),{for:me,idea:t,note:n.value.trim(),claimedBy:null,ts:Date.now()}).catch(()=>alert('Could not save that idea.'));}},'🎁 Add to my list')),
+      h('p',{class:'note'},'Shh! You can’t see which gifts have been claimed. It’s a surprise. 🤫'));
+  }
+  if(!list.length)app.append(h('p',{class:'empty'},own?'Your list is empty. Add some ideas! ✨':'No ideas yet. Check back soon!'));
+  for(const g of list){
+    let right;
+    if(own)right=h('button',{class:'ghost',title:'Remove','aria-label':'Remove',onclick:()=>deleteDoc(doc(db,'gifts',g.id))},'🗑');
+    else if(!g.claimedBy)right=h('button',{onclick:e=>{burst(e.clientX,e.clientY);updateDoc(doc(db,'gifts',g.id),{claimedBy:me});alert(CHEERS[Math.floor(Math.random()*CHEERS.length)])}},'🎁 I’ll get this');
+    else if(g.claimedBy===me)right=h('div',{},h('span',{class:'tag'},'✅ You’ve got this'),' ',h('button',{class:'ghost',onclick:()=>updateDoc(doc(db,'gifts',g.id),{claimedBy:null})},'Undo'));
+    else right=h('span',{class:'tag taken'},`🎄 ${nameOf(g.claimedBy)} is getting this`);
+    app.append(h('div',{class:'item'},h('div',{class:'row'},h('strong',{},g.idea),right),g.note?h('div',{class:'note'},g.note):null));
+  }
+}
+snow();
+const t=setTimeout(()=>{if(!peopleLoaded||!giftsLoaded)app.replaceChildren(h('p',{class:'empty'},'The workshop is slow today. Try refreshing in a moment. ❄️'))},10000);
+const err=()=>app.replaceChildren(h('p',{class:'empty'},'Couldn’t reach the family list. Try again soon.'));
+onSnapshot(collection(db,'people'),s=>{people=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.name||'').localeCompare(b.name||''));peopleLoaded=true;clearTimeout(t);render()},err);
+onSnapshot(collection(db,'gifts'),s=>{gifts=s.docs.map(d=>({id:d.id,...d.data()}));giftsLoaded=true;clearTimeout(t);render()},err);
+render();
+</script></body></html>
