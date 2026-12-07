@@ -59,7 +59,7 @@ const PASSCODE = "lowell";
 const db = getFirestore(initializeApp(firebaseConfig));
 let unlocked=false;try{unlocked=localStorage.getItem('giftPass')==='ok'}catch(e){}
 const EMOJI=['🎅','🤶','🦌','⛄','🧝','🐻‍❄️','🎄','🐧','⭐','🍪','🎁','🔔','🕯️','🧦','🥛','🍬','❄️','🛷','🧣','🎶','🍫','👼','🦊','🧤','🥧'];
-let pickedEmoji=EMOJI[Math.floor(Math.random()*EMOJI.length)],editAvatar=false;
+let pinFor=null,pickedEmoji=EMOJI[Math.floor(Math.random()*EMOJI.length)],editAvatar=false;
 const CHEERS=['Ho ho ho! Nice pick! 🎅','The elves are on it! 🧝','Santa approves! ⭐','Jingle bells, you’re the best! 🔔','Gift claimed — you’re on the nice list! 🎁'];
 let people=[],gifts=[],me=null,view=null,peopleLoaded=false,giftsLoaded=false;
 try{me=localStorage.getItem('giftMe')}catch(e){}
@@ -69,7 +69,30 @@ const nameOf=id=>(people.find(p=>p.id===id)||{}).name||'Someone';
 const emojiOf=id=>(people.find(p=>p.id===id)||{}).emoji||'🎁';
 function snow(){for(let i=0;i<22;i++){const f=h('div',{class:'flake'},'❄');f.style.left=Math.random()*100+'vw';f.style.fontSize=(10+Math.random()*16)+'px';f.style.animationDuration=(8+Math.random()*10)+'s';f.style.animationDelay=(-Math.random()*14)+'s';document.body.append(f)}}
 function burst(x,y){for(let i=0;i<14;i++){const s=h('div',{class:'pop'},['🎁','⭐','❄️','🎄','🔔'][i%5]);s.style.left=x+'px';s.style.top=y+'px';s.style.setProperty('--dx',(Math.random()*240-120)+'px');s.style.setProperty('--dy',(Math.random()*-200-20)+'px');document.body.append(s);setTimeout(()=>s.remove(),1200)}}
-function pickMe(id){me=id;view=null;try{localStorage.setItem('giftMe',id)}catch(e){}render()}
+function pickMe(id){pinFor=id;render()}
+function setMe(id){me=id;pinFor=null;view=null;try{localStorage.setItem('giftMe',id)}catch(e){}render()}
+const sha=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,'0')).join('');
+function renderPin(id){
+  const p=people.find(x=>x.id===id),create=!p.pin;
+  const a=h('input',{type:'password',inputmode:'numeric',maxlength:'8',placeholder:create?'Choose a PIN (4–8 digits)':'Your PIN',autocomplete:'off'});
+  const b=create?h('input',{type:'password',inputmode:'numeric',maxlength:'8',placeholder:'Type it again',autocomplete:'off'}):null;
+  const msg=h('div',{class:'note'},create?'Pick a PIN so nobody else can open your list. You’ll type it on each new device.':'');
+  const go=async()=>{
+    const v=a.value.trim();
+    if(!/^\d{4,8}$/.test(v)){msg.textContent='Use 4 to 8 digits.';return}
+    const hash=await sha(id+':'+v);
+    if(create){
+      if(b.value.trim()!==v){msg.textContent='The PINs don’t match.';return}
+      try{await updateDoc(doc(db,'people',id),{pin:hash})}catch(e){msg.textContent='Could not save the PIN. Try again.';return}
+      setMe(id)
+    }else if(hash===p.pin)setMe(id);
+    else{a.value='';msg.textContent='Wrong PIN. Try again 🎅'}
+  };
+  for(const x of [a,b])if(x)x.addEventListener('keydown',e=>{if(e.key==='Enter')go()});
+  app.append(h('button',{class:'ghost',onclick:()=>{pinFor=null;if(me===id){me=null;try{localStorage.removeItem('giftMe')}catch(e){}}render()}},'← Back'),
+    h('h1',{},`${p.emoji} ${p.name}`),h('p',{class:'sub'},create?'Set your secret PIN':'Enter your secret PIN'),
+    h('div',{class:'card'},a,b,msg,h('button',{class:'red',onclick:go},'🔔 Let me in')))
+}
 function fixLink(v){v=(v||'').trim();if(!v)return '';return /^https?:\/\//i.test(v)?v:'https://'+v}
 function picker(sel,onPick){const w=h('div',{class:'pick'});EMOJI.forEach(e=>{const b=h('button',{type:'button','aria-label':e,class:e===sel?'on':'',onclick:()=>{[...w.children].forEach(c=>c.classList.remove('on'));b.classList.add('on');onPick(e)}},e);w.append(b)});return w}
 function addPerson(inp){const n=inp.value.trim();if(!n)return;addDoc(collection(db,'people'),{name:n,emoji:pickedEmoji}).catch(()=>alert('Could not add that name.'));inp.value=''}
@@ -82,6 +105,8 @@ function render(){
     app.append(h('h1',{},'🎄 Family Gift Elves 🎁'),h('p',{class:'sub'},'Whisper the secret family passcode…'),h('div',{class:'card'},pw,h('button',{class:'red',onclick:go},'🔔 Let me in')));
     return}
   if(!peopleLoaded||!giftsLoaded){app.append(h('p',{class:'empty'},'🎄 Loading the workshop…'));return}
+  const needPin=pinFor||(me&&people.some(p=>p.id===me&&!p.pin)?me:null);
+  if(needPin&&people.some(p=>p.id===needPin)){renderPin(needPin);return}
   if(!me||!people.some(p=>p.id===me)){
     const inp=h('input',{placeholder:'Add a family member…',maxlength:'30'});
     app.append(h('h1',{},'🎄 Family Gift Elves 🎁'),h('p',{class:'sub'},people.length?'Who’s peeking into Santa’s workshop?':'Add the first family member to get started!'),
